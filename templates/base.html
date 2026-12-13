@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}LinkVault — открытая платформа закладок{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap bar">
+      <a class="logo" href="{{ url_for('explore') }}">Link<span>Vault</span></a>
+      <nav>
+        {% if session.get('uid') %}
+          <a class="btn ghost" href="{{ url_for('explore') }}">Лента</a>
+          <a class="btn primary" href="{{ url_for('home') }}">Мои ссылки</a>
+          <a class="btn ghost" href="{{ url_for('logout') }}">Выйти ({{ session.get('user') }})</a>
+        {% else %}
+          <a class="btn" href="{{ url_for('login') }}">Войти</a>
+          <a class="btn primary" href="{{ url_for('register') }}">Регистрация</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+
+  {% with msgs = get_flashed_messages() %}
+    {% if msgs %}<div class="wrap">{% for m in msgs %}<div class="flash">{{ m }}</div>{% endfor %}</div>{% endif %}
+  {% endwith %}
+
+  <main class="wrap">{% block content %}{% endblock %}</main>
+
+  <footer><div class="wrap">LinkVault — учебный проект на Flask и SQLite.</div></footer>
+</body>
+</html>

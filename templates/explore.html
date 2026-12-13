@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <h1>Открытая платформа закладок</h1>
+  <p class="muted">Находи полезные ссылки, которыми делятся другие. Хочешь сохранять и свои — зарегистрируйся, это занимает минуту.</p>
+  <form class="search" method="get" action="{{ url_for('explore') }}">
+    {% if tag %}<input type="hidden" name="tag" value="{{ tag }}">{% endif %}
+    <input type="search" name="q" value="{{ q }}" placeholder="Поиск по названию, адресу и заметкам">
+    <button class="btn primary" type="submit">Найти</button>
+  </form>
+  {% if tags or tag %}
+  <div class="chips">
+    {% if tag %}<a class="chip on" href="{{ url_for('explore', q=q or None) }}">#{{ tag }} ✕</a>{% endif %}
+    {% for t, n in tags if t != tag %}<a class="chip" href="{{ url_for('explore', tag=t, q=q or None) }}">#{{ t }} · {{ n }}</a>{% endfor %}
+  </div>
+  {% endif %}
+</section>
+
+<p class="muted small">{% if q or tag %}Найдено: {{ links|length }}{% else %}Публичных ссылок: {{ total }}{% endif %}</p>
+
+{% if links %}
+<section class="cards wide">
+  {% for l in links %}
+  <article class="card">
+    <h3><a href="{{ l.url }}" target="_blank" rel="noopener noreferrer nofollow">{{ l.title or (l.url|domain) }}</a></h3>
+    <div class="muted small">{{ l.url|domain }}</div>
+    {% if l.note %}<p class="note">{{ l.note }}</p>{% endif %}
+    {% if l.tags %}<div class="chips">{% for t in l.tags.split(',') if t %}<a class="chip" href="{{ url_for('explore', tag=t) }}">#{{ t }}</a>{% endfor %}</div>{% endif %}
+    <div class="muted small by">от {{ l.username }} · {{ l.created[:10] }}</div>
+  </article>
+  {% endfor %}
+</section>
+{% else %}
+<div class="empty">
+  <p>Пока ничего не нашлось.</p>
+  {% if not session.get('uid') %}<a class="btn primary" href="{{ url_for('register') }}">Стань первым — зарегистрируйся</a>
+  {% else %}<a class="btn primary" href="{{ url_for('home') }}">Добавить свою ссылку</a>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

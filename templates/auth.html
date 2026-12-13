@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% set reg = mode == 'register' %}
+{% block title %}{{ 'Регистрация' if reg else 'Вход' }} — LinkVault{% endblock %}
+{% block content %}
+<div class="auth">
+  <div class="panel">
+    <h1>{{ 'Создать аккаунт' if reg else 'С возвращением' }}</h1>
+    <p class="muted">{{ 'Сохраняй свои ссылки и делись лучшими с остальными.' if reg else 'Войди, чтобы открыть свои ссылки.' }}</p>
+    <form method="post" autocomplete="on">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <label>Логин
+        <input name="username" required minlength="3" maxlength="30" autofocus autocomplete="username" placeholder="например, ivan">
+      </label>
+      <label>Пароль
+        <input type="password" name="password" required minlength="6" autocomplete="{{ 'new-password' if reg else 'current-password' }}" placeholder="не короче 6 символов">
+      </label>
+      <button class="btn primary block" type="submit">{{ 'Зарегистрироваться' if reg else 'Войти' }}</button>
+    </form>
+    <p class="muted small center">
+      {% if reg %}Уже есть аккаунт? <a href="{{ url_for('login') }}">Войти</a>
+      {% else %}Нет аккаунта? <a href="{{ url_for('register') }}">Зарегистрироваться</a>{% endif %}
+    </p>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Мои ссылки — LinkVault{% endblock %}
+{% block content %}
+<div class="layout">
+  <aside>
+    <div class="panel">
+      <h4>Библиотека</h4>
+      <a class="side {{ 'on' if not col and not tag and not pinned }}" href="{{ url_for('home') }}">Все ссылки <b>{{ total }}</b></a>
+      <a class="side {{ 'on' if pinned }}" href="{{ url_for('home', pinned=1) }}">Закреплённые <b>{{ pins }}</b></a>
+    </div>
+
+    <div class="panel">
+      <h4>Коллекции</h4>
+      {% for c in cols %}
+      <div class="colrow">
+        <a class="side {{ 'on' if col == c.id }}" href="{{ url_for('home', col=c.id) }}"><i class="dot" style="background:{{ c.color }}"></i>{{ c.name }} <b>{{ c.n }}</b></a>
+        <form method="post" action="{{ url_for('del_collection', id=c.id) }}" onsubmit="return confirm('Удалить коллекцию? Ссылки останутся.')">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+          <button class="x" title="Удалить коллекцию">✕</button>
+        </form>
+      </div>
+      {% else %}<p class="muted small">Коллекций пока нет.</p>{% endfor %}
+      <form class="newcol" method="post" action="{{ url_for('add_collection') }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <input name="name" placeholder="Новая коллекция" required maxlength="40">
+        <input type="color" name="color" value="#ff5a1f" title="Цвет">
+        <button class="btn small">+</button>
+      </form>
+    </div>
+
+    {% if tags %}
+    <div class="panel">
+      <h4>Теги</h4>
+      <div class="chips">{% for t, n in tags.items() %}<a class="chip {{ 'on' if t == tag }}" href="{{ url_for('home', tag=t) }}">#{{ t }} {{ n }}</a>{% endfor %}</div>
+    </div>
+    {% endif %}
+
+    <a class="btn ghost block" href="{{ url_for('export') }}">Экспорт в JSON</a>
+  </aside>
+
+  <section>
+    <div class="panel">
+      <h4>Добавить ссылку</h4>
+      <form method="post" action="{{ url_for('add') }}" class="stack">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <input name="url" placeholder="Адрес: https://example.com" required>
+        <div class="grid2">
+          <input name="title" placeholder="Название (необязательно, подтянется само)">
+          <input name="tags" placeholder="Теги через запятую">
+        </div>
+        <div class="grid2">
+          <select name="collection_id">
+            <option value="">Без коллекции</option>
+            {% for c in cols %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+          </select>
+          <input name="note" placeholder="Заметка">
+        </div>
+        <div class="row">
+          <label class="check"><input type="checkbox" name="is_public"> Сделать публичной (будет видна всем в ленте)</label>
+          <button class="btn primary" type="submit">Сохранить</button>
+        </div>
+      </form>
+    </div>
+
+    <form class="search" method="get" action="{{ url_for('home') }}">
+      {% if col %}<input type="hidden" name="col" value="{{ col }}">{% endif %}
+      {% if tag %}<input type="hidden" name="tag" value="{{ tag }}">{% endif %}
+      {% if pinned %}<input type="hidden" name="pinned" value="1">{% endif %}
+      <input type="search" name="q" value="{{ q }}" placeholder="Поиск по моим ссылкам">
+      <button class="btn" type="submit">Найти</button>
+    </form>
+
+    {% if links %}
+    <div class="cards">
+      {% for l in links %}
+      <article class="card {{ 'pinned' if l.pinned }}">
+        <div class="row">
+          <h3><a href="{{ l.url }}" target="_blank" rel="noopener noreferrer nofollow">{{ l.title or (l.url|domain) }}</a></h3>
+          <span class="badge {{ 'pub' if l.is_public }}">{{ 'Публичная' if l.is_public else 'Приватная' }}</span>
+        </div>
+        <div class="muted small">
+          {{ l.url|domain }}
+          {% if l.cname %} · <i class="dot" style="background:{{ l.ccolor }}"></i> {{ l.cname }}{% endif %}
+          · {{ l.created[:10] }}
+        </div>
+        {% if l.note %}<p class="note">{{ l.note }}</p>{% endif %}
+        {% if l.tags %}<div class="chips">{% for t in l.tags.split(',') if t %}<a class="chip" href="{{ url_for('home', tag=t) }}">#{{ t }}</a>{% endfor %}</div>{% endif %}
+        <div class="actions">
+          <form method="post" action="{{ url_for('pin', id=l.id) }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn small">{{ 'Открепить' if l.pinned else 'Закрепить' }}</button></form>
+          <form method="post" action="{{ url_for('toggle_public', id=l.id) }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn small">{{ 'Скрыть' if l.is_public else 'Опубликовать' }}</button></form>
+          <form method="post" action="{{ url_for('delete', id=l.id) }}" onsubmit="return confirm('Удалить ссылку?')"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn small danger">Удалить</button></form>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty"><p>{% if q or col or tag or pinned %}Ничего не найдено.{% else %}Здесь пока пусто. Добавь первую ссылку выше.{% endif %}</p></div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
