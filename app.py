@@ -1,4 +1,4 @@
-import html, ipaddress, json, os, re, secrets, socket, sqlite3
+import html, ipaddress, json, os, re, secrets, socket, sqlite3, tempfile
 from functools import wraps
 from urllib.error import URLError
 from urllib.parse import urlparse
@@ -10,9 +10,16 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
-app = Flask(__name__)
-app.secret_key = os.environ.get("SECRET_KEY", "change-me-before-deploy")  
-DB = os.environ.get("LINKVAULT_DB", os.path.join(BASE_DIR, "linkvault.db"))
+# статика лежит в public/: так её отдаёт и Flask локально, и CDN на Vercel
+app = Flask(__name__, static_folder="public", static_url_path="")
+app.secret_key = os.environ.get("SECRET_KEY", "change-me-before-deploy")  # в продакшене задай SECRET_KEY
+# база лежит рядом с app.py, независимо от того, откуда запущен сервер.
+# Если рядом писать нельзя (например, на Vercel), база уходит во временную папку.
+if os.environ.get("VERCEL") or not os.access(BASE_DIR, os.W_OK):
+    _default_db = os.path.join(tempfile.gettempdir(), "linkvault.db")
+else:
+    _default_db = os.path.join(BASE_DIR, "linkvault.db")
+DB = os.environ.get("LINKVAULT_DB", _default_db)
 COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 DEFAULT_COLOR = "#ff5a1f"
 
@@ -48,6 +55,7 @@ def close_db(_):
 def init():
     with sqlite3.connect(DB) as conn:
         conn.executescript(SCHEMA)
+        # миграция: в старых базах нет колонки is_public
         cols = {r[1] for r in conn.execute("PRAGMA table_info(links)")}
         if "is_public" not in cols:
             conn.execute("ALTER TABLE links ADD COLUMN is_public INTEGER DEFAULT 0")
@@ -56,6 +64,7 @@ def init():
 init()
 
 
+# ---------- защита и служебное ----------
 def login_required(f):
     @wraps(f)
     def wrapper(*a, **kw):
@@ -173,6 +182,7 @@ def logout():
     return redirect(url_for("explore"))
 
 
+# ---------- открытая главная ----------
 @app.route("/")
 def explore():
     """Публичная лента: доступна без входа, показывает только ссылки с is_public=1."""
@@ -201,6 +211,7 @@ def explore():
     return render_template("explore.html", links=links, tags=popular, total=total, q=q, tag=tag)
 
 
+# ---------- личный кабинет ----------
 @app.route("/my")
 @login_required
 def home():
@@ -238,6 +249,7 @@ def home():
                            total=total, pins=pins, q=q, col=col, tag=tag, pinned=pinned)
 
 
+# ---------- ссылки ----------
 @app.post("/add")
 @login_required
 def add():
@@ -286,6 +298,7 @@ def delete(id):
     return redirect(request.referrer or url_for("home"))
 
 
+# ---------- коллекции ----------
 @app.post("/collection")
 @login_required
 def add_collection():
@@ -309,6 +322,7 @@ def del_collection(id):
     return redirect(url_for("home"))
 
 
+# ---------- экспорт ----------
 @app.route("/export")
 @login_required
 def export():
